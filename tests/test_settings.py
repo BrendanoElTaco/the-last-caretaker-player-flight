@@ -15,13 +15,26 @@ BUNDLE = ROOT / "ue4ss/Mods/shared/ModMenu/ModMenu.lua"
 HARNESS = r'''
 local h = {now=0, values={}, fields={}, controls={}, binds={}, commands={},
            queue={}, files={}, sections={}, z=0, logs={}}
--- Three small slices from the verified Update 6 executable. No game is run.
-local layoutBytes = {
-    [0x5574621]="8b860c100000898670110000",
-    [0x559eccb]="440f2948b8f3440f108970110000",
-    [0x559ee75]="f3440f118b94020000",
-}
-function h.invalidateLayout() layoutBytes[0x559ee75]="000000000000000000" end
+-- Model an executable with only one matching build. Each unrelated read
+-- returns a zero-filled block so a mismatch can fall through to another build.
+local layoutBytes = {}
+function h.selectLayout(build)
+    if build == 6 then
+        layoutBytes = {
+            [0x5574621]="8b860c100000898670110000",
+            [0x559eccb]="440f2948b8f3440f108970110000",
+            [0x559ee75]="f3440f118b94020000",
+        }
+    else
+        layoutBytes = {
+            [0x5ef6a51]="8b860c1000008986a0110000",
+            [0x5f1aaa0]="f3440f1089a0110000",
+            [0x5f1ac66]="f3410f59d1450f284bc0f30f118390020000f30f118b8c020000f30f119394020000",
+        }
+    end
+end
+h.selectLayout(8)
+function h.invalidateLayout(offset) layoutBytes[offset or 0x5f1ac66]=nil end
 PropertyTypes={FloatProperty={}}
 RegisterCustomProperty=function(info) h.registeredProperty=info end
 if INITIAL_CONFIG ~= nil then h.files["test/config.json"] = INITIAL_CONFIG end
@@ -36,7 +49,7 @@ io.open = function(path, mode)
         return {
             seek=function(_,whence,position) assert(whence=="set"); offset=position; return offset end,
             read=function(_,size)
-                local hex=assert(layoutBytes[offset],"unexpected executable read")
+                local hex=layoutBytes[offset] or string.rep("00",size)
                 local bytes=hex:gsub("..",function(pair) return string.char(tonumber(pair,16)) end)
                 assert(#bytes==size)
                 return bytes
@@ -223,6 +236,31 @@ class SettingsTests(unittest.TestCase):
         h.reset()
         h.gameUpdate(0.55)
         self.assertAlmostEqual(h.movement.MaxFlySpeed, 660)
+
+    def test_cached_speed_uses_the_offset_for_each_verified_game_build(self):
+        for build, offset in [(8, 0x11A0), (6, 0x1170)]:
+            with self.subTest(build=build):
+                h = self.harness()
+                h.selectLayout(build)
+                h.press("F6")
+                self.assertEqual(h.registeredProperty.OffsetInternal, offset)
+                self.assertEqual(h.movement.MovementMode, 5)
+                h.press("F6")
+                self.assertEqual(h.movement.TLCFlightBaseClimbSpeed, 200)
+
+    def test_partial_layout_matches_never_register_a_speed_property(self):
+        for build, offsets in [(8, (0x5EF6A51, 0x5F1AAA0, 0x5F1AC66)),
+                               (6, (0x5574621, 0x559ECCB, 0x559EE75))]:
+            for offset in offsets:
+                with self.subTest(build=build, offset=offset):
+                    h = self.harness()
+                    h.selectLayout(build)
+                    h.invalidateLayout(offset)
+                    h.press("F6")
+                    self.assertIsNone(h.registeredProperty)
+                    self.assertEqual(h.movement.MovementMode, 1)
+                    self.assertEqual(h.movement.MaxFlySpeed, 900)
+                    self.assertEqual(h.movement.TLCFlightBaseClimbSpeed, 200)
 
     def test_unsupported_executable_layout_fails_without_movement_writes(self):
         h = self.harness()

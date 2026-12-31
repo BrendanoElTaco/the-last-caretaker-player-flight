@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4-beta.1 - 2026-12-31
+
+- Fixed flight failing to turn on after the game update. Player Flight now recognizes the movement data used by The Last Caretaker Update 8 (0.12.0.656598, Steam build 27464364).
+- Kept compatibility with the previously supported Update 6 build. Flight checks the game layout before applying speed changes.
+- Verified F6, the F7 settings menu and flight speed changes in game on Update 8 with UE4SS 4.0.0.
+
 ## 0.2.3-beta.1 - 2026-11-11
 
 - Fixed the game resetting the selected flight speed during flight. Speed edits in the F7 menu now apply immediately.

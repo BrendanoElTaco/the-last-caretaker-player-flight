@@ -6,12 +6,11 @@ The mod uses UE4SS to change the character movement mode directly because Unreal
 
 ## Compatibility
 
-- The Last Caretaker `0.10.0.653173` (Update 6), Steam build `25982825`
-- Unreal Engine `5.8.2`
-- Tested with UE4SS experimental `v3.0.1-1181-g83330635`
-- DML and Dev Menu are optional and can be used alongside this mod
+- The Last Caretaker Update 8, version `0.12.0.656598`, Steam build `27464364`
+- [UE4SS v4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) for Windows
+- DML and Dev Menu are optional and compatible.
 
-Version 0.2.3-beta.1 was tested in game on the build above. Menu edits changed the speed cap during flight, and measured movement reached the selected cap at 300 and 500 cm/s. Flight requires the supported executable layout. See [VALIDATION.md](VALIDATION.md) for the test results.
+Player Flight checks the game's movement code before enabling flight. Version 0.2.4-beta.1 supports Update 8 and retains the previously tested Update 6 layout (build 25982825). Other builds must match a known layout to enable flight. See [VALIDATION.md](VALIDATION.md) for test coverage.
 
 ## Features
 
@@ -38,7 +37,7 @@ The flight controls can be changed from the **Keybinds** tab. `F7` remains the m
 
 ## Requirements
 
-Install a [UE4SS experimental build](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest) that supports Unreal Engine 5.8. The tested build is v3.0.1-1181-g83330635.
+Install [UE4SS v4.0.0](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/v4.0.0) separately. Player Flight includes the shared ModMenu library.
 
 ## Installation
 
@@ -52,6 +51,8 @@ Install a [UE4SS experimental build](https://github.com/UE4SS-RE/RE-UE4SS/releas
 3. Extract its `ue4ss` folder into that same `Win64` directory and allow folders to merge.
 4. Start the game and load a save.
 5. Press `F7` to open the flight panel.
+
+When upgrading, keep `ue4ss/Mods/TLCPlayerFlight/config.json` to retain your speed, step size, menu position and keybinds. The ZIP omits this personal file.
 
 The important installed paths are:
 
@@ -94,7 +95,7 @@ accepted value. Blank/incomplete or below-minimum edits are not applied.
 Saved numeric settings use the same limits when loaded. Existing settings and
 keybinds are retained during an update; the release never includes config.json.
 
-Version 0.2.3 shows the accepted value when an input is capped. It updates the
+The menu shows the accepted value when an input is capped. It updates the
 base speed used by the game and restores the original value when flight ends.
 Acceleration and game movement modifiers affect how quickly you reach the cap.
 Very high speeds/steps may cause streaming or collision issues; start low.

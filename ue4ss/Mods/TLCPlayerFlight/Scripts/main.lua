@@ -3,8 +3,8 @@ local ModMenu = require("ModMenu.ModMenu")
 local Config = ModMenu.ConfigManager
 
 local MOD_NAME = "TLCPlayerFlight"
-local MOD_VERSION = "0.2.3-beta.1"
-local TARGET_BUILD = "25982825"
+local MOD_VERSION = "0.2.4-beta.1"
+local TARGET_BUILD = "27464364"
 local MOVE_WALKING = 1
 local MOVE_FLYING = 5
 
@@ -85,15 +85,46 @@ local savedMaxFlySpeed = nil
 local savedBaseClimbSpeed = nil
 local speedPropertyReady = false
 
--- Update 6 caches MaxClimbSpeed at BeginPlay and uses that cache to recalculate
--- MaxFlySpeed, including the game's weight/cold/sprint modifiers. Verify the
--- actual executable layout before exposing this non-reflected float. Other
--- builds must be checked again; never apply an unchecked memory offset.
-local SPEED_LAYOUT = {
-    { offset = 0x5574621, hex = "8b860c100000898670110000" },
-    { offset = 0x559eccb, hex = "440f2948b8f3440f108970110000" },
-    { offset = 0x559ee75, hex = "f3440f118b94020000" },
+-- The game caches MaxClimbSpeed and uses that float to recalculate MaxFlySpeed.
+-- Each build must match its own initialization, cache read and final speed write.
+local SPEED_LAYOUTS = {
+    {
+        build = TARGET_BUILD,
+        baseOffset = 0x11a0,
+        checks = {
+            { offset = 0x5ef6a51, hex = "8b860c1000008986a0110000" },
+            { offset = 0x5f1aaa0, hex = "f3440f1089a0110000" },
+            { offset = 0x5f1ac66, hex = "f3410f59d1450f284bc0f30f118390020000f30f118b8c020000f30f119394020000" },
+        },
+    },
+    {
+        build = "25982825",
+        baseOffset = 0x1170,
+        checks = {
+            { offset = 0x5574621, hex = "8b860c100000898670110000" },
+            { offset = 0x559eccb, hex = "440f2948b8f3440f108970110000" },
+            { offset = 0x559ee75, hex = "f3440f118b94020000" },
+        },
+    },
 }
+
+local function matchSpeedLayout(file)
+    for _, layout in ipairs(SPEED_LAYOUTS) do
+        local matches = true
+        for _, check in ipairs(layout.checks) do
+            local expected = check.hex:gsub("..", function(byte)
+                return string.char(tonumber(byte, 16))
+            end)
+            assert(file:seek("set", check.offset), "Cannot read game movement layout")
+            if file:read(#expected) ~= expected then
+                matches = false
+                break
+            end
+        end
+        if matches then return layout end
+    end
+    error("Unsupported game movement layout; Player Flight needs an update")
+end
 
 local function prepareSpeedProperty()
     if speedPropertyReady then return end
@@ -102,25 +133,17 @@ local function prepareSpeedProperty()
     local path = (root and (root .. "/") or "") .. "VoyageSteam-Win64-Shipping.exe"
     local file, problem = io.open(path, "rb")
     if not file then error("Cannot verify game movement layout: " .. tostring(problem)) end
-    local ok, err = pcall(function()
-        for _, check in ipairs(SPEED_LAYOUT) do
-            local expected = check.hex:gsub("..", function(byte)
-                return string.char(tonumber(byte, 16))
-            end)
-            assert(file:seek("set", check.offset), "Cannot read game movement layout")
-            assert(file:read(#expected) == expected,
-                "Unsupported game movement layout; Player Flight needs an update")
-        end
-    end)
+    local ok, layout = pcall(matchSpeedLayout, file)
     file:close()
-    if not ok then error(err) end
+    if not ok then error(layout) end
     RegisterCustomProperty({
         Name = "TLCFlightBaseClimbSpeed",
         Type = PropertyTypes.FloatProperty,
         BelongsToClass = "/Script/Voyage.VoyageCharacterMovementComponent",
-        OffsetInternal = 0x1170,
+        OffsetInternal = layout.baseOffset,
     })
     speedPropertyReady = true
+    print(string.format("[%s] Verified flight speed layout for build %s\n", MOD_NAME, layout.build))
 end
 
 local function applyFlightSpeed(movement)

@@ -1,5 +1,24 @@
 # Validation records
 
+## Update 8 compatibility for 0.2.4-beta.1 - 2026-12-31
+
+- The Last Caretaker 0.12.0.656598, Steam build 27464364, UE4SS v4.0.0.
+  Shipping executable SHA256 `dffa75d891f015cbafc60d650ecc264972ff685933c28c0cad2cd9d82bd7139c`.
+- The movement component now caches its base speed at 0x11a0. The previous
+  Update 6 layout used 0x1170. Each layout requires three matching code
+  sequences for initialization, the cached speed read and the speed write.
+- The installed mod loaded the existing configuration, identified the Update 8
+  layout and enabled flight on a loaded save. The maintainer confirmed F7, F6
+  and speed changes with the updated enhancer and proximity mods installed.
+- At a requested 500 cm/s the game recorded a speed cap and actual velocity of
+  500 cm/s, then 675 cm/s with a game modifier. At 50,000 cm/s the cached base
+  and GetMaxSpeed both read 50,000 cm/s while stationary. Flight switched off
+  after both runs.
+- All 22 tests passed under Lua 5.3 and Lua 5.4. The tests select the correct
+  property for both supported layouts and reject each individually corrupted
+  signature before registering the property or changing movement. Update 6
+  coverage in this release uses the test harness.
+
 ## Flight settings fix: 0.2.3-beta.1 - 2026-11-11
 
 - The maintainer tested the installed build on Update 6 (Steam build 25982825)
